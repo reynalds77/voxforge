@@ -1,0 +1,26 @@
+{
+  "episode_id": "ep01_missed_appointment_tracker",
+  "title": "Automating Missed Appointment Tracking with OpenMRS & SQLite",
+  "voice_profile": "reynalds_v1",
+  "model_id": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "segments": [
+    {
+      "id": "seg_001",
+      "caption_text": "Manual Cohort Builder exports cost clinics hours every single week.",
+      "spoken_text": "Manual Cohort Builder exports cost clinics hours, every single week.",
+      "tone": "hook",
+      "pause_after_ms": 350,
+      "seed": 42,
+      "content_hash": "8f4b2e91c0a4d712"
+    },
+    {
+      "id": "seg_002",
+      "caption_text": "Here is how a local Python ETL pipeline replaces that workflow with SQLite.",
+      "spoken_text": "Here is how a local Python E-T-L pipeline replaces that workflow, with Sequel-Lite.",
+      "tone": "explain",
+      "pause_after_ms": 250,
+      "seed": 42,
+      "content_hash": "3c91a04e7b82f119"
+    }
+  ]
+}

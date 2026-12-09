@@ -1,0 +1,5 @@
+model_id: "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
+sample_rate: 24000
+target_lufs: -16
+llm_provider: groq
+llm_model: gemma2-9b-it

@@ -1,0 +1,19 @@
+{
+  "SQLite": "Sequel-Lite",
+  "FastAPI": "Fast-A-P-I",
+  "OpenMRS": "Open-M-R-S",
+  "DHIS2": "D-H-I-S-Two",
+  "ETL": "E-T-L",
+  "API": "A-P-I",
+  "JSON": "J-S-O-N",
+  "OAuth": "O-Auth",
+  "v2.1": "v-two point one",
+  "LLM": "L-L-M",
+  "CLI": "C-L-I",
+  "SRT": "S-R-T",
+  "LUFS": "L-U-F-S",
+  "GPU": "G-P-U",
+  "VRAM": "V-RAM",
+  "CUDA": "C-U-D-A",
+  "FFmpeg": "F-F-Mpeg"
+}

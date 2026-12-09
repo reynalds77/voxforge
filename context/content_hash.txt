@@ -1,0 +1,11 @@
+Each segment's content_hash is computed locally before GPU upload:
+
+
+content_hash = sha256(
+    f"{spoken_text}|{tone}|{ref_wav_sha256}|{ref_text}|{model_id}|{seed}"
+)[:16]
+
+
+If wavs/{id}.wav exists and its recorded sidecar/manifest hash matches content_hash, render_batch.py skips synthesis in <1 ms.
+
+If the user edits spoken_text, changes tone, or bumps seed (e.g., 42 -> 108 for a retake), content_hash changes automatically, triggering synthesis only for that segment.

@@ -1,0 +1,49 @@
+# Git ignore for VoxForge VO
+
+# Large rendered audio and model artifacts
+*.wav
+*.pth
+*.bin
+*.safetensors
+*.pt
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+parts/
+var/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local secrets
+*.env
+.secrets
+
+# Lightning.ai transient bundles
+*.zip
