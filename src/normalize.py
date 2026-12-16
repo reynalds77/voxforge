@@ -9,14 +9,19 @@ preserving clean caption_text. Outputs a validated manifest.json.
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import List, Optional
 
 import requests
 import yaml
+from dotenv import load_dotenv
 
 from models import EpisodeManifest, ScriptSegment
+
+# Load .env file if present
+load_dotenv()
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CONFIG_DIR = PROJECT_ROOT / "config"
