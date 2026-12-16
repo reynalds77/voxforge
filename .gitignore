@@ -1,7 +1,9 @@
 # Git ignore for VoxForge VO
 
 # Large rendered audio and model artifacts
-*.wav
+# Ignore episode segment renders, but track voice reference bank WAVs
+episodes/**/*.wav
+!voices/**/*.wav
 *.pth
 *.bin
 *.safetensors
