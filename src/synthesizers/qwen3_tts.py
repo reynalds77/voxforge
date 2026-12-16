@@ -3,21 +3,17 @@
 from __future__ import annotations
 
 import hashlib
-import os
 from pathlib import Path
 from typing import Optional
 
 import numpy as np
 import soundfile as sf
 import torch
-import torchaudio
 
 from .base import BaseSynthesizer, AudioMetrics
 
 
 class Qwen3TTSSynthesizer(BaseSynthesizer):
-    """Qwen3-TTS Base model voice-cloning implementation."""
-
     def __init__(
         self,
         model_name: str = "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
@@ -29,26 +25,25 @@ class Qwen3TTSSynthesizer(BaseSynthesizer):
         self.dtype = dtype
         self.prompt_cache: dict = {}
         self._model = None
-        self._processor = None
+        self._tokenizer = None
 
     def load_model(self) -> None:
-        """Load Qwen3-TTS model into VRAM."""
-        try:
-            from qwen_tts import Qwen3TTSForConditionalGeneration, Qwen3TTSProcessor
-        except ImportError as exc:
-            raise ImportError(
-                "qwen-tts not installed. Install requirements-gpu.txt to use GPU synthesis."
-            ) from exc
+        from qwen_tts import Qwen3TTSModel
 
         torch_dtype = getattr(torch, self.dtype, torch.bfloat16)
 
-        self._processor = Qwen3TTSProcessor.from_pretrained(self.model_name)
-        self._model = Qwen3TTSForConditionalGeneration.from_pretrained(
+        self._model = Qwen3TTSModel.from_pretrained(
             self.model_name,
-            torch_dtype=torch_dtype,
-            device_map=self.device,
+            dtype=torch_dtype,
+            trust_remote_code=True,
+            device_map="auto" if self.device == "cuda" else None,
         )
-        self._model.eval()
+
+        from transformers import AutoTokenizer
+        self._tokenizer = AutoTokenizer.from_pretrained(
+            self.model_name,
+            trust_remote_code=True,
+        )
 
     def _ref_wav_hash(self, ref_wav: str) -> str:
         h = hashlib.sha256()
@@ -56,15 +51,6 @@ class Qwen3TTSSynthesizer(BaseSynthesizer):
             for chunk in iter(lambda: f.read(8192), b""):
                 h.update(chunk)
         return h.hexdigest()[:16]
-
-    def _load_ref_audio(self, ref_wav: str, target_sr: int = 24000) -> torch.Tensor:
-        waveform, sr = torchaudio.load(ref_wav)
-        if sr != target_sr:
-            resampler = torchaudio.transforms.Resample(sr, target_sr)
-            waveform = resampler(waveform)
-        if waveform.shape[0] > 1:
-            waveform = waveform.mean(dim=0, keepdim=True)
-        return waveform
 
     def _cache_key(self, ref_wav: str, ref_text: str, seed: int) -> str:
         ref_hash = self._ref_wav_hash(ref_wav)
@@ -78,19 +64,7 @@ class Qwen3TTSSynthesizer(BaseSynthesizer):
         seed: int,
         out_path: str,
     ) -> AudioMetrics:
-        """Synthesize speech with voice cloning.
-
-        Args:
-            text: spoken_text to synthesize
-            ref_wav: path to reference WAV clip for voice cloning
-            ref_text: exact transcript of ref_wav
-            seed: deterministic generation seed
-            out_path: output WAV file path
-
-        Returns:
-            AudioMetrics with duration, peak_db, rms_db
-        """
-        if self._model is None or self._processor is None:
+        if self._model is None or self._tokenizer is None:
             self.load_model()
 
         cache_key = self._cache_key(ref_wav, ref_text, seed)
@@ -98,28 +72,28 @@ class Qwen3TTSSynthesizer(BaseSynthesizer):
         if cache_key in self.prompt_cache:
             prompt = self.prompt_cache[cache_key]
         else:
-            ref_audio = self._load_ref_audio(ref_wav)
-            prompt = self._processor.prepare_voice_prompt(ref_audio, ref_text)
+            prompt_items = self._model.create_voice_clone_prompt(
+                ref_audio=ref_wav,
+                ref_text=ref_text,
+                x_vector_only_mode=False,
+            )
+            prompt = prompt_items
             self.prompt_cache[cache_key] = prompt
 
         torch.manual_seed(seed)
         if self.device == "cuda":
             torch.cuda.manual_seed_all(seed)
 
-        inputs = self._processor(
-            text=text,
-            voice_prompt=prompt,
-            return_tensors="pt",
-        ).to(self.device)
-
         with torch.no_grad():
-            outputs = self._model.generate(
-                **inputs,
-                torch_dtype=getattr(torch, self.dtype, torch.bfloat16),
+            wavs, sr = self._model.generate_voice_clone(
+                text=text,
+                voice_clone_prompt=prompt,
+                do_sample=True,
+                temperature=0.8,
+                top_k=50,
+                top_p=0.95,
             )
-
-        audio = outputs.audio.cpu().numpy().squeeze()
-        sr = self._model.config.sample_rate if hasattr(self._model, "config") else 24000
+            audio = wavs[0]
 
         out_path = str(out_path)
         Path(out_path).parent.mkdir(parents=True, exist_ok=True)
