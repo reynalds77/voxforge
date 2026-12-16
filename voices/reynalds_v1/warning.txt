@@ -1,0 +1,1 @@
+Be careful with duplicate patient records. If you skip deduplication, your outreach list will contain errors and waste staff time.

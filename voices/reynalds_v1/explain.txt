@@ -1,0 +1,1 @@
+Here is how a local Python ETL pipeline replaces that workflow with SQLite. We extract appointments, transform them into risk flags, and load them into a dashboard your team can act on.

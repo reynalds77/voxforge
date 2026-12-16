@@ -1,0 +1,1 @@
+Manual Cohort Builder exports cost clinics hours every single week. Here is how a local Python ETL pipeline replaces that workflow with SQLite.

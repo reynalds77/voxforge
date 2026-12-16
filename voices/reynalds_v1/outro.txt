@@ -1,0 +1,1 @@
+Try the pipeline on your own data. Visit the repo, clone the code, and start automating your missed appointment tracking today.
