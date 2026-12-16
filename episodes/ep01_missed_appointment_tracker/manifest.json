@@ -1,0 +1,53 @@
+{
+  "episode_id": "raw_script",
+  "title": "Raw Script",
+  "voice_profile": "reynalds_v1",
+  "model_id": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "segments": [
+    {
+      "id": "seg_001",
+      "caption_text": "If you've ever worked as a Data Officer in a busy, high-volume clinic or service facility,",
+      "spoken_text": "If you've ever worked as a Data Officer in a busy, high-volume clinic or service facility,",
+      "tone": "hook",
+      "pause_after_ms": 300,
+      "seed": 42,
+      "content_hash": null
+    },
+    {
+      "id": "seg_002",
+      "caption_text": "you know that Monday morning feeling. Before the clinical team can even pick up the phone to follow up with clients,",
+      "spoken_text": "you know that Monday morning feeling. Before the clinical team can even pick up the phone to follow up with clients,",
+      "tone": "hook",
+      "pause_after_ms": 400,
+      "seed": 42,
+      "content_hash": null
+    },
+    {
+      "id": "seg_003",
+      "caption_text": "you are buried under massive spreadsheet exports\u2014trying to figure out who missed their visit last week,",
+      "spoken_text": "you are buried under massive spreadsheet exports\u2014trying to figure out who missed their visit last week,",
+      "tone": "warning",
+      "pause_after_ms": 300,
+      "seed": 42,
+      "content_hash": null
+    },
+    {
+      "id": "seg_004",
+      "caption_text": "who is due next week, who belongs to the NCD cohort, and who needs to be excluded.",
+      "spoken_text": "who is due next week, who belongs to the NCD cohort, and who needs to be excluded.",
+      "tone": "warning",
+      "pause_after_ms": 500,
+      "seed": 42,
+      "content_hash": null
+    },
+    {
+      "id": "seg_005",
+      "caption_text": "Welcome back to the channel.",
+      "spoken_text": "Welcome back to the channel.",
+      "tone": "outro",
+      "pause_after_ms": 300,
+      "seed": 42,
+      "content_hash": null
+    }
+  ]
+}

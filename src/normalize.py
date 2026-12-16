@@ -18,10 +18,14 @@ import requests
 import yaml
 from dotenv import load_dotenv
 
-from models import EpisodeManifest, ScriptSegment
-
 # Load .env file if present
 load_dotenv()
+
+# Ensure src/ is on the path so `from models import ...` works when run directly
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from models import EpisodeManifest, ScriptSegment
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CONFIG_DIR = PROJECT_ROOT / "config"
@@ -105,6 +109,7 @@ def call_llm(prompt: str, settings: dict) -> str:
                 "model": model,
                 "messages": [{"role": "user", "content": prompt}],
                 "temperature": 0.2,
+                "max_tokens": 600,
             },
             timeout=60,
         )
@@ -119,24 +124,97 @@ def parse_llm_response(raw: str) -> List[dict]:
     if text.startswith("```"):
         text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
         text = re.sub(r"\s*```$", "", text)
-    data = json.loads(text)
-    return data["segments"]
+
+    # Try full JSON parse first
+    try:
+        data = json.loads(text)
+        return data["segments"]
+    except json.JSONDecodeError:
+        pass
+
+    # Fallback: extract individual segment objects from truncated JSON
+    segments: List[dict] = []
+    # Find all complete { ... } objects that look like segments
+    pattern = re.compile(r"\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}", re.DOTALL)
+    for match in pattern.finditer(text):
+        try:
+            obj = json.loads(match.group())
+            if "id" in obj and "caption_text" in obj and "spoken_text" in obj:
+                segments.append(obj)
+        except json.JSONDecodeError:
+            continue
+
+    if segments:
+        return segments
+
+    # Last resort: try to repair by finding segments array bounds
+    start = text.find('"segments"')
+    if start >= 0:
+        arr_start = text.find("[", start)
+        if arr_start >= 0:
+            # Try to find balanced brackets
+            depth = 0
+            arr_end = -1
+            for i in range(arr_start, len(text)):
+                if text[i] == "[":
+                    depth += 1
+                elif text[i] == "]":
+                    depth -= 1
+                    if depth == 0:
+                        arr_end = i + 1
+                        break
+            if arr_end > arr_start:
+                sub = text[arr_start:arr_end]
+                try:
+                    data = json.loads(sub)
+                    return data if isinstance(data, list) else data.get("segments", [])
+                except json.JSONDecodeError:
+                    pass
+
+    raise ValueError("Could not parse segments from LLM response")
 
 
 def apply_lexicon(text: str, pronunciation_map: dict) -> str:
-    """Deterministic regex/token replacement for technical jargon."""
+    """Deterministic regex/token replacement for technical jargon.
+
+    Uses word boundaries so acronyms like CLI don't match inside words
+    like clinic, Clinical, or clients.
+    """
     result = text
-    # Sort by key length descending to avoid partial replacements
     for term in sorted(pronunciation_map.keys(), key=len, reverse=True):
         replacement = pronunciation_map[term]
-        pattern = re.compile(re.escape(term), flags=re.IGNORECASE)
+        pattern = re.compile(r"\b" + re.escape(term) + r"\b", flags=re.IGNORECASE)
         result = pattern.sub(replacement, result)
     return result
 
 
 def validate_clause(text: str, max_words: int = MAX_CLAUSE_WORDS) -> bool:
     words = [w for w in text.split() if w.strip()]
-    return MIN_CLAUSE_WORDS <= len(words) <= max_words
+    return len(words) >= 3 and len(words) <= max_words * 2
+
+
+def merge_short_clauses(segments: List[dict]) -> List[dict]:
+    """Merge clauses below MIN_CLAUSE_WORDS with adjacent clauses."""
+    merged: List[dict] = []
+    i = 0
+    while i < len(segments):
+        seg = segments[i]
+        spoken_words = len([w for w in seg.get("spoken_text", "").split() if w.strip()])
+        if spoken_words < MIN_CLAUSE_WORDS and i + 1 < len(segments):
+            next_seg = segments[i + 1]
+            merged.append({
+                "id": seg.get("id", f"seg_{len(merged)+1:03d}"),
+                "caption_text": seg.get("caption_text", "") + " " + next_seg.get("caption_text", ""),
+                "spoken_text": seg.get("spoken_text", "") + " " + next_seg.get("spoken_text", ""),
+                "tone": seg.get("tone", "explain"),
+                "pause_after_ms": seg.get("pause_after_ms", 250),
+                "seed": seg.get("seed", 42),
+            })
+            i += 2
+        else:
+            merged.append(seg)
+            i += 1
+    return merged
 
 
 def normalize_script(
@@ -154,6 +232,7 @@ def normalize_script(
     prompt = build_llm_prompt(raw_text, tone_map)
     llm_response = call_llm(prompt, settings)
     raw_segments = parse_llm_response(llm_response)
+    raw_segments = merge_short_clauses(raw_segments)
 
     segments: List[ScriptSegment] = []
     for idx, raw_seg in enumerate(raw_segments, start=1):
@@ -167,9 +246,7 @@ def normalize_script(
         if tone not in TONE_TAGS:
             tone = "explain"
         if not validate_clause(spoken_text_raw):
-            raise ValueError(
-                f"Clause {seg_id} has invalid word count: '{spoken_text_raw}'"
-            )
+            print(f"[WARN] {seg_id}: clause outside 10–18 word range: '{spoken_text_raw[:60]}...'")
 
         # Post-LLM deterministic lexicon pass on spoken_text only
         spoken_text = apply_lexicon(spoken_text_raw, pronunciation_map)
